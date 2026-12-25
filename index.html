@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saycut video editor</title>
+<meta name="claude:search" content="A full video editor you control by typing what you want. Add clips and photos, then ask Claude to cut pauses, build a highlight reel, add captions, music, titles, colour looks and transitions, or edit by hand on a touch timeline. Runs on phone, tablet and computer and exports MP4 on the device. Similar to CapCut, iMovie or InShot.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Saycut"><meta name="theme-color" content="#1b1b1e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/180.png"><link rel="icon" href="icons/192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="b-projects" class="name"><span id="p-name">New video</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+  <button id="b-undo" class="ic" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11H9"/></svg></button>
+  <button id="b-redo" class="ic" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M19.500 9H10a5.500 5.500 0 0 0 0 11h5"/></svg></button>
+  <claude-share></claude-share>
+  <button id="b-export" class="go">Export</button>
+</header>
+<main id="stage"><div id="frame"><canvas id="cv" width="576" height="1024"></canvas><div id="box" hidden></div></div>
+  <div id="empty" hidden><h1>Add your clips,<br>then say what you want</h1><button class="go" id="b-first">Add clips</button><button class="plain" id="b-sample">Open the sample</button></div>
+</main>
+<section id="talk" aria-label="Claude" aria-live="polite"></section>
+<div id="play"><span id="time">0:00.0</span><button id="b-play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4.500v15l12-7.500z"/></svg></button><div class="zoom"><button id="z-out" class="ic" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="z-fit" class="ic" aria-label="Fit the whole video"><svg viewBox="0 0 24 24"><path d="M4 6v12M20 6v12M8 12h8M10.500 9.500 8 12l2.500 2.500M13.500 9.500 16 12l-2.500 2.500"/></svg></button><button id="z-in" class="ic" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></div>
+<section id="tl" aria-label="Timeline"><i class="tl-ink"></i><div class="tl-scroll"><div class="tl-inner"></div></div><svg class="head" viewBox="0 0 14 200" preserveAspectRatio="none" aria-hidden="true"><path d="M7.200 0C6.400 30 7.900 58 7 92s-.8 70 .3 108"/></svg></section>
+<nav id="tools" aria-label="Tools"></nav>
+<aside id="panel" hidden><div class="p-head"><h2 id="p-title"></h2><button id="p-close" class="ic" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="p-body"></div></aside>
+<div id="ideas" aria-label="Suggestions"></div>
+<form id="ask"><textarea id="q" rows="1" placeholder="Tell Claude what to change" aria-label="Tell Claude what to change" enterkeyhint="send"></textarea><button id="b-mic" type="button" class="ic" hidden aria-label="Dictate"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></button><button id="b-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+<div id="busy" hidden><p></p><progress max="1"></progress><button class="plain">Stop</button></div>
+<div id="toast" role="status"></div>
+<input id="file" type="file" accept="video/*,image/*,audio/*,.mp3,.m4a,.wav" multiple hidden>
+<dialog id="dlg"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

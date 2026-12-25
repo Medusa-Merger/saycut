@@ -1,0 +1,8 @@
+Saycut uses these open projects.
+
+Mediabunny and its AAC encoder (reads and writes video files): Mozilla Public License 2.0, https://mediabunny.dev
+ONNX Runtime Web (runs the speech model): MIT License, Copyright (c) Microsoft Corporation
+STT En Conformer-CTC Small (the speech model): NVIDIA NeMo, CC BY 4.0, converted to ONNX and quantised by the sherpa-onnx project (Apache 2.0)
+Fonts, SIL Open Font License 1.1: Archivo, Anton, Caveat, Fredoka, Pacifico, Playfair Display, Space Mono
+
+The voice in the sample video is computer-made (Piper, LJ Speech voice, public domain data). The drawings, music and sound effects were made for this app.
