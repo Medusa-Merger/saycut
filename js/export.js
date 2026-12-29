@@ -34,7 +34,7 @@ export async function exportVideo(p, { height = 1080, fps = 30, quality = 'high'
       const t = times[i], needs = Renderer.needs(p, t, L), got = new Map();
       for (const [id, r] of readers) if (!needs.some((n) => n.it.id === id)) { (await r).close(); readers.delete(id); }
       for (const n of needs) { let r = readers.get(n.it.id); if (!r) { const e = want.get(n.it.id); readers.set(n.it.id, r = await frameReader(e.m, Math.max(w, h) * 1.5, e.times)); } got.set(n.it.id, await r.next(n.src)); }
-      R.draw(g, p, t, (n) => got.get(n.it.id), { layout: L });
+      R.draw(g, p, t, (n) => got.get(n.it.id), { layout: L, fps });
       if (as) while (heard < Math.min(dur, t + 1)) { // sound stays just ahead of the picture
         const n = Math.round(Math.min(1, dur - heard) * SR); if (n < 1) { heard = dur; break; }
         const ch = await mix(p, heard, n, L), b = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: SR }); b.copyToChannel(ch[0], 0); b.copyToChannel(ch[1], 1); await as.add(b); heard += n / SR;

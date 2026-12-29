@@ -1,11 +1,11 @@
 // Plays the edit. The sound card is the clock; pictures follow it.
 import { SR, clamp } from './dsp.js';
-import { media, urlOf, imageOf } from './media.js';
-import { layout, duration } from './model.js';
+import { media, urlOf, imageOf, stillOf } from './media.js';
+import { layout, duration, clipAt } from './model.js';
 import { Renderer } from './render.js';
 import { mix } from './mix.js';
 
-const CHUNK = SR / 2;
+const CHUNK = SR / 2, SHORT = 0.24, mid = (s) => s.c.in + (s.c.out - s.c.in) / 2, brief = (s) => s && s.len < SHORT && media.get(s.c.media)?.kind === 'video';
 export class Player {
   constructor(canvas, project, onTime) {
     this.cv = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.project = project; this.onTime = onTime; this.t = 0; this.playing = false; this.pool = new Map(); this.run = 0;
@@ -31,8 +31,10 @@ export class Player {
   drop(k, o) { this.pool.delete(k); o.v.pause(); o.v.removeAttribute('src'); o.v.load(); o.v.remove(); }
   draw() {
     const p = this.project(), L = this.L ||= layout(p), t = this.t, needs = Renderer.needs(p, t, L), live = new Set(needs.map((n) => n.it.id)), got = new Map(); let miss = false;
-    if (this.playing) for (const s of L) if (s.start > t && s.start < t + 1.4 && !live.has(s.c.id)) { const m = media.get(s.c.media); if (m?.kind === 'video') { live.add(s.c.id); const e = this.video(s.c.id, m, s.c.in, live); if (e.v.paused && Math.abs(e.v.currentTime - s.c.in) > 0.05 && !e.v.seeking && e.v.readyState) e.v.currentTime = s.c.in; } }
+    if (this.playing) for (const s of L) if (s.start > t && s.start < t + 1.4 && !brief(s) && !live.has(s.c.id)) { const m = media.get(s.c.media); if (m?.kind === 'video') { live.add(s.c.id); const e = this.video(s.c.id, m, s.c.in, live); if (e.v.paused && Math.abs(e.v.currentTime - s.c.in) > 0.05 && !e.v.seeking && e.v.readyState) e.v.currentTime = s.c.in; } }
+    for (const s of L) if (brief(s) && s.start < t + 4 && s.end > t) stillOf(media.get(s.c.media), mid(s), () => { if (!this.playing) this.refresh(); });
     for (const n of needs) {
+      if (brief(n.seg) || n.hold) { const c = stillOf(n.m, n.hold ? n.src : mid(n.seg), () => { if (!this.playing) this.refresh(); }); if (c) got.set(n.it.id, c); else miss = true; continue; }
       if (n.m.kind === 'image') { const i = imageOf(n.m); if (i) got.set(n.it.id, i); else miss = true; continue; }
       const { v } = this.video(n.it.id, n.m, n.src, live), sp = n.it.speed || 1;
       if (this.playing) {
@@ -45,8 +47,11 @@ export class Player {
     }
     for (const [k, o] of this.pool) if (!live.has(k) && !o.v.paused) o.v.pause();
     this.R.draw(this.bg, p, t, (n) => got.get(n.it.id) || null, { layout: L });
+    if (this.ghost && !this.playing) this.onion(p, L, t);
     if (!miss || !this.playing && performance.now() - (this.missed ||= performance.now()) > 1500) { this.g.drawImage(this.buf, 0, 0); this.missed = 0; } else if (!this.playing) setTimeout(() => this.refresh(), 200);
   }
+  /** The end of the shot before, half see-through, for lining one shot up with the last. */
+  onion(p, L, t) { const s = clipAt(p, t), i = L.findIndex((x) => x.c === s?.c), a = L[i - 1]; if (!a) return; const m = media.get(a.c.media), src = Math.max(a.c.in, a.c.out - 0.03), f = m.kind === 'image' ? imageOf(m) : stillOf(m, src, () => this.refresh()); if (!f) return; const c = this.R.b; this.R.clip(c.getContext('2d'), { it: a.c, m, seg: a, src }, f, a.end - 0.001, true); this.bg.globalAlpha = 0.5; this.bg.drawImage(c, 0, 0); this.bg.globalAlpha = 1; }
   refresh() { if (this.queued) return; this.queued = true; requestAnimationFrame(() => { this.queued = false; if (!this.playing) this.draw(); }); }
   /** Call after any change to the edit. */
   changed() { this.L = null; const d = duration(this.project()); if (this.t > d) this.t = d; for (const [k, o] of [...this.pool]) if (!this.project().main.some((c) => c.id === k) && !this.project().layers.some((l) => l.id === k)) this.drop(k, o); if (this.playing) { this.restart(); } else this.refresh(); }

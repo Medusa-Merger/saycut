@@ -23,7 +23,7 @@ export const store = {
 export const media = new Map();
 const live = new Map(); // id -> decoders and caches, never saved
 
-const SAVED = ['id', 'name', 'kind', 'blob', 'dur', 'w', 'h', 'hasAudio', 'env', 'words', 'look', 'beats', 'bpm', 'made', 'thumbs', 'noise', 'added'];
+const SAVED = ['id', 'name', 'kind', 'blob', 'dur', 'w', 'h', 'hasAudio', 'env', 'words', 'look', 'beats', 'bpm', 'made', 'thumbs', 'noise', 'added', 'dots', 'study'];
 export async function saveMedia(m) {
   const o = {}; for (const k of SAVED) if (m[k] !== undefined) o[k] = m[k];
   try { await store.put('media', o); m.unsaved = false; } catch { m.unsaved = true; }
@@ -108,6 +108,12 @@ const seekTo = (v, t) => new Promise((ok) => {
   const done = () => { v.removeEventListener('seeked', done); clearTimeout(k); (v.requestVideoFrameCallback && !document.hidden) ? (() => { let d = 0; const f = () => { if (!d) { d = 1; ok(); } }; v.requestVideoFrameCallback(f); setTimeout(f, 120); })() : ok(); };
   const k = setTimeout(done, 4000); v.addEventListener('seeked', done); v.currentTime = Math.max(0, t);
 });
+/** Frames a second in a video file, or 0 when it can't be read. */
+export async function rateOf(m) { if (m.kind !== 'video') return 0; const l = await L(m); return l.rate ??= l.v ? await l.v.computePacketStats(120).then((s) => s.averagePacketRate).catch(() => 0) : 0; }
+const stills = new Map();
+/** One frame kept as a picture. Very short shots use these in the preview, because a phone can't start a video that fast. */
+export function stillOf(m, t, done) { const k = m.id + '@' + t.toFixed(2); let s = stills.get(k); if (!s) { stills.set(k, s = { c: null }); if (stills.size > 160) stills.delete(stills.keys().next().value); queue = queue.then(() => eachFrame(m, [t], 720, (f) => { const c = canvas(f.width, f.height); c.getContext('2d').drawImage(f, 0, 0); s.c = c; done?.(); })).catch(() => {}); } return s.c; }
+let queue = Promise.resolve();
 /** Calls fn(canvas, i) for frames at the given ascending times, scaled to fit `width`. */
 export async function eachFrame(m, times, width, fn) {
   const W = Math.round(Math.min(width, m.w)), H = Math.round(W * m.h / m.w), l = await L(m);

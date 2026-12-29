@@ -2,12 +2,14 @@
 import { clamp } from './dsp.js';
 import { uid, media } from './media.js';
 
-export const ASPECTS = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], '4:3': [1440, 1080] };
+export const ASPECTS = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080], '4:5': [1080, 1350], '4:3': [1440, 1080], '3:2': [1620, 1080] };
+/** Cuts that last a set number of frames, [before the cut, after it]. They never overlap the clips, so a cut on the beat stays on the beat. */
+export const HARD = { streak: [5, 0], swipe: [2, 3], stretch: [1, 1], land: [0, 4], dive: [15, 0], turn: [1, 3], burn: [0, 1], white: [0, 1], invert: [0, 1], punchin: [2, 0], carry: [0, 2] };
 export const newProject = (name = 'New video') => ({ id: uid('p'), name, media: [], w: 1080, h: 1920, bg: '#000000', main: [], layers: [], captions: { on: false, style: 'pop', y: 0.74, size: 1, words: 4, color: '', accent: '', font: '' }, duck: true, edited: Date.now() });
 
-export const CLIP = { in: 0, out: 3, speed: 1, vol: 1, fit: 'fill', x: 0, y: 0, scale: 1, rot: 0, fx: 0.5, fy: 0.5, flip: false, look: 'none', lookAmount: 1, adj: {}, effect: 'none', effectAmount: 0.6, trans: null, fadeIn: 0, fadeOut: 0, voice: false, denoise: false, key: null, move: 'none', opacity: 1, keys: null };
+export const CLIP = { in: 0, out: 3, speed: 1, vol: 1, fit: 'fill', x: 0, y: 0, scale: 1, rot: 0, fx: 0.5, fy: 0.5, flip: false, look: 'none', lookAmount: 1, adj: {}, effect: 'none', effectAmount: 0.6, trans: null, fadeIn: 0, fadeOut: 0, voice: false, denoise: false, key: null, move: 'none', opacity: 1, keys: null, box: 'none', hits: null, lit: 0.1, dim: 0.12, track: false, under: false };
 export const LAYER = {
-  text: { x: 0.5, y: 0.3, size: 0.09, font: 'Archivo', weight: 800, color: '#ffffff', bg: '', stroke: '', shadow: true, align: 'center', caps: false, width: 0.86, in: 'pop', out: 'fade', rot: 0, opacity: 1, keys: null },
+  text: { x: 0.5, y: 0.3, size: 0.09, font: 'Archivo', weight: 800, color: '#ffffff', bg: '', stroke: '', shadow: true, align: 'center', caps: false, width: 0.86, in: 'pop', out: 'fade', rot: 0, opacity: 1, keys: null, hollow: false, spacing: 0, pace: 0.4 },
   video: { in: 0, speed: 1, vol: 1, x: 0.5, y: 0.5, scale: 0.45, rot: 0, radius: 0.04, opacity: 1, adj: {}, look: 'none', lookAmount: 1, key: null, flip: false, blend: 'normal', anim: 'pop', border: '', shadow: true, fadeIn: 0, fadeOut: 0, keys: null, voice: false, denoise: false },
   audio: { in: 0, speed: 1, vol: 0.8, fadeIn: 0, fadeOut: 0.6, role: 'music', loop: false, voice: false, denoise: false },
 };
@@ -18,7 +20,7 @@ export function layout(p) {
   const out = []; let t = 0;
   p.main.forEach((c, i) => {
     const len = Math.max(0.05, (c.out - c.in) / c.speed), next = p.main[i + 1];
-    const tr = c.trans && next ? Math.min(c.trans.dur, len * 0.45, (next.out - next.in) / next.speed * 0.45) : 0;
+    const tr = c.trans && next && !HARD[c.trans.type] ? Math.min(c.trans.dur, len * 0.45, (next.out - next.in) / next.speed * 0.45) : 0;
     out.push({ c, start: t, end: t + len, len, tr }); t += len - tr;
   });
   out.dur = Math.max(out.length ? out[out.length - 1].end : 0, 0);

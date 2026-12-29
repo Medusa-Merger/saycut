@@ -2,7 +2,7 @@
 import { clamp, ENV } from './dsp.js';
 import { media } from './media.js';
 import { layout, duration, find, ripple, captionLines } from './model.js';
-import { TRANSITIONS } from './render.js';
+import { TRANSITIONS, CUTS } from './render.js';
 
 const H = 54, el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 export const clock = (t, d = 0) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${(d ? s.toFixed(d) : String(Math.floor(s))).padStart(d ? 3 + d : 2, '0')}`; };
@@ -34,7 +34,7 @@ export class Timeline {
     lanes(p.layers.filter((l) => l.type === 'video' || l.type === 'image'), 'l-over');
     const main = el('div', 'lane l-main'); main.style.width = wide + 'px';
     L.forEach((s, i) => { main.append(this.item(s.c, s.start, s.len - s.tr / 2 * (s.tr ? 1 : 0), sel === s.c.id, true)); });
-    L.forEach((s, i) => { if (i === L.length - 1) return; const b = el('button', 'join' + (s.c.trans ? ' on' : '')); b.style.left = (s.end - s.tr / 2) * pps + 'px'; b.ariaLabel = s.c.trans ? `Transition: ${TRANSITIONS[s.c.trans.type]}` : 'Add a transition here'; b.onclick = (e) => { e.stopPropagation(); app.select(s.c.id); app.open('transition'); }; if (s.len * pps > 34) main.append(b); });
+    L.forEach((s, i) => { if (i === L.length - 1) return; const b = el('button', 'join' + (s.c.trans ? ' on' : '')); b.style.left = (s.end - s.tr / 2) * pps + 'px'; b.ariaLabel = s.c.trans ? `Transition: ${TRANSITIONS[s.c.trans.type] || CUTS[s.c.trans.type]}` : 'Add a transition here'; b.onclick = (e) => { e.stopPropagation(); app.select(s.c.id); app.open('transition'); }; if (s.len * pps > 34) main.append(b); });
     if (!L.length) { const b = el('button', 'tl-add', 'Add clips'); b.onclick = () => app.pick(); main.append(b); main.style.width = '140px'; }
     frag.append(main);
     lanes(p.layers.filter((l) => l.type === 'audio' && l.role !== 'music'), 'l-audio'); lanes(p.layers.filter((l) => l.type === 'audio' && l.role === 'music'), 'l-audio');

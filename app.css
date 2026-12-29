@@ -73,3 +73,8 @@ body{grid-template:auto minmax(0,1fr) auto auto auto/320px minmax(0,1fr) 320px;g
 @media(max-height:560px) and (max-width:899px){#ideas,#play .zoom{display:none}#tl{height:104px}}
 .typing #tl,.typing #tools,.typing #play{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.rows{display:grid;gap:7px}.rows button{display:grid;gap:1px;text-align:left;padding:10px 13px;border-radius:10px;background:var(--card);border:1px solid var(--line);min-height:56px}.rows b{font-weight:650;font-size:16px}.rows small{color:var(--soft);font-size:14px}
+#ring{position:absolute;left:50%;top:50%;translate:-50% -50%;border-radius:50%;border:2px solid #fff;outline:1.500px solid #000a;pointer-events:none}#ring[hidden]{display:none}
+.todo{display:grid;gap:2px}.todo label{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:8px 0;font-size:15px;line-height:1.35}.todo input{width:22px;height:22px;margin:0;accent-color:var(--red)}.todo input:checked+span{color:var(--soft);text-decoration:line-through}
+.study{display:grid;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.bars{display:flex;height:26px;gap:1px;border-radius:5px;overflow:hidden}.bars i{background:var(--soft);min-width:1px}.bars i:nth-child(even){background:var(--red)}

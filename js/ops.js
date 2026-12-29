@@ -3,16 +3,17 @@ import { clamp, silences, makeMusic, makeSound, MOODS, SOUNDS } from './dsp.js';
 import { media, addSamples, beatsOf } from './media.js';
 import { transcribe, FILLERS } from './speech.js';
 import { ASPECTS, CLIP, LAYER, layout, duration, find, ripple, makeClip, makeLayer, splitAt, cutRange, cutSource, clipAt } from './model.js';
-import { LOOKS, ADJ, EFFECTS, MOVES, TRANSITIONS, CAPTIONS, FONTS } from './render.js';
+import { LOOKS, ADJ, EFFECTS, MOVES, TRANSITIONS, CAPTIONS, FONTS, CUTS, BOXES } from './render.js';
+import { reelOps } from './reel.js';
 
 const num = (v, name, a = -Infinity, b = Infinity) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(`${name} must be a number`); return clamp(n, a, b); };
 const pick = (v, set, name) => { const k = String(v); if (!(k in set)) throw new Error(`${name} "${k}" is not one of ${Object.keys(set).join(', ')}`); return k; };
 const colour = (v) => { const s = String(v ?? ''); if (s && !/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(s)) throw new Error(`"${s}" must be a #rrggbb colour`); return s; };
 const need = (p, id) => { const f = find(p, String(id)); if (!f) throw new Error(`There is no item "${id}"`); return f; };
 const file = (id) => { const m = media.get(String(id)); if (!m) throw new Error(`There is no file "${id}"`); return m; };
-const LIMIT = { speed: [0.1, 8], vol: [0, 3], opacity: [0, 1], scale: [0.05, 8], x: [-2, 3], y: [-2, 3], rot: [-360, 360], fx: [0, 1], fy: [0, 1], size: [0.015, 0.6], width: [0.1, 1.2], radius: [0, 0.5], lookAmount: [0, 1], effectAmount: [0, 1], fadeIn: [0, 10], fadeOut: [0, 10], start: [0, 36000], dur: [0.1, 36000], in: [0, 36000], out: [0, 36000], weight: [100, 900] };
-const SETS = { look: LOOKS, effect: EFFECTS, move: MOVES, fit: { fill: 1, fit: 1, blur: 1 }, align: { left: 1, center: 1, right: 1 }, blend: { normal: 1, screen: 1, multiply: 1, overlay: 1, lighten: 1 }, role: { music: 1, voice: 1, sound: 1 }, font: Object.fromEntries(FONTS.map((f) => [f, 1])) };
-const TEXT_IN = { none: 1, pop: 1, fade: 1, rise: 1, slide: 1, drop: 1, type: 1 }, OUT = { none: 1, fade: 1, pop: 1, slide: 1 }, ANIM = { none: 1, pop: 1, fade: 1, rise: 1 };
+const LIMIT = { speed: [0.1, 8], vol: [0, 3], opacity: [0, 1], scale: [0.05, 8], x: [-2, 3], y: [-2, 3], rot: [-360, 360], fx: [0, 1], fy: [0, 1], size: [0.015, 0.6], width: [0.1, 1.2], radius: [0, 0.5], lookAmount: [0, 1], effectAmount: [0, 1], fadeIn: [0, 10], fadeOut: [0, 10], start: [0, 36000], dur: [0.03, 36000], lit: [0.03, 1], dim: [0.02, 0.9], spacing: [-0.2, 1], pace: [0.05, 10], in: [0, 36000], out: [0, 36000], weight: [100, 900] };
+const SETS = { look: LOOKS, effect: EFFECTS, move: MOVES, box: BOXES, fit: { fill: 1, fit: 1, blur: 1 }, align: { left: 1, center: 1, right: 1 }, blend: { normal: 1, screen: 1, multiply: 1, overlay: 1, lighten: 1 }, role: { music: 1, voice: 1, sound: 1 }, font: Object.fromEntries(FONTS.map((f) => [f, 1])) };
+const TEXT_IN = { none: 1, pop: 1, fade: 1, rise: 1, slide: 1, drop: 1, type: 1, words: 1 }, OUT = { none: 1, fade: 1, pop: 1, slide: 1 }, ANIM = { none: 1, pop: 1, fade: 1, rise: 1 };
 
 /** Copy only known, valid settings onto an item. */
 export function assign(it, o, isClip) {
@@ -24,6 +25,7 @@ export function assign(it, o, isClip) {
     if (k === 'adj') { it.adj = { ...it.adj }; for (const [a, x] of Object.entries(v || {})) if (a in ADJ) it.adj[a] = num(x, a, -1, 1); else bad.push('adj.' + a); }
     else if (k === 'keys') { if (!v) { it.keys = null; continue; } it.keys = {}; for (const [a, l] of Object.entries(v)) if (['x', 'y', 'scale', 'rot', 'opacity', 'vol', 'fx', 'fy', 'size'].includes(a) && Array.isArray(l) && l.length) it.keys[a] = l.map(([t, x]) => [num(t, 'time', 0), num(x, a, ...LIMIT[a])]).sort((p, q) => p[0] - q[0]); }
     else if (k === 'key') it.key = v ? { color: colour(v.color || '#00d000'), amount: num(v.amount ?? 0.35, 'amount', 0.02, 1), soft: num(v.soft ?? 0.3, 'soft', 0, 1) } : null;
+    else if (k === 'hits') it.hits = Array.isArray(v) && v.length ? v.map((x) => num(x, 'hits', 0)) : null;
     else if (['color', 'bg', 'stroke', 'border'].includes(k)) it[k] = colour(v);
     else if (k === 'in' && it.type === 'text') it.in = pick(v, TEXT_IN, 'in');
     else if (k === 'out' && it.type === 'text') it.out = pick(v, OUT, 'out');
@@ -50,7 +52,7 @@ export const OPS = {
   move(p, o) { const f = need(p, o.id); if (f.where === 'main') ripple(p, () => { p.main.splice(f.i, 1); p.main.splice(clamp(Math.round(num(o.index, 'index')), 0, p.main.length), 0, f.it); }); else f.it.start = num(o.start, 'start', 0); },
   order(p, o) { const ids = o.ids || []; ripple(p, () => { const m = new Map(p.main.map((c) => [c.id, c])), next = ids.map((i) => m.get(i)).filter(Boolean); for (const c of p.main) if (!next.includes(c)) next.push(c); p.main = next; }); },
   duplicate(p, o) { const f = need(p, o.id), c = structuredClone(f.it); c.id = (f.where === 'main' ? 'c' : c.type[0]) + Math.random().toString(36).slice(2, 7); if (f.where === 'main') { c.root = c.id; ripple(p, () => p.main.splice(f.i + 1, 0, c)); } else { c.start += c.dur; p.layers.push(c); } return c.id; },
-  transition(p, o) { const type = o.type === 'none' ? null : pick(o.type || 'fade', TRANSITIONS, 'transition'), dur = num(o.dur ?? 0.5, 'dur', 0.1, 3); ripple(p, () => { for (const c of o.after ? [need(p, o.after).it] : p.main.slice(0, -1)) c.trans = type ? { type, dur } : null; }); },
+  transition(p, o) { const type = o.type === 'none' ? null : pick(o.type || 'fade', { ...TRANSITIONS, ...CUTS }, 'transition'), more = {}, dur = num(o.dur ?? 0.5, 'dur', 0.1, 3); for (const [k, a, b] of [['x', 0, 1], ['y', 0, 1], ['close', 0.12, 1], ['r', 0.1, 0.5], ['seed', 0, 1e6]]) if (o[k] !== undefined) more[k] = num(o[k], k, a, b); ripple(p, () => { for (const c of o.after ? [need(p, o.after).it] : p.main.slice(0, -1)) c.trans = type ? { type, dur, ...more } : null; }); },
   add_text(p, o) { const l = makeLayer('text', { text: String(o.text ?? 'Your text') }); assign(l, { start: 0, dur: 3, ...o }); p.layers.push(l); return l.id; },
   add_overlay(p, o) { const m = file(o.media); if (m.kind === 'audio') throw new Error('That file is sound only'); const l = makeLayer(m.kind, { media: m.id, dur: m.kind === 'image' ? 3 : Math.min(m.dur, 5), vol: m.kind === 'image' ? 0 : 1 }); assign(l, o); p.layers.push(l); return l.id; },
   add_audio(p, o) { const m = file(o.media); const l = makeLayer('audio', { media: m.id, dur: m.dur }); if (o.role === 'voice' || o.role === 'sound') { l.fadeOut = 0; l.vol = 1; } assign(l, o); p.layers.push(l); return l.id; },
@@ -92,6 +94,8 @@ export const OPS = {
   project(p, o) { if (o.name) p.name = String(o.name).slice(0, 80); if (o.bg) p.bg = colour(o.bg); if (o.duck !== undefined) p.duck = !!o.duck; },
   freeze(p, o) { const t = num(o.at, 'at'), s = clipAt(p, t); if (!s) throw new Error('No clip there'); const src = s.c.in + (t - s.start) * s.c.speed; ripple(p, () => { const b = splitAt(p, t), i = p.main.indexOf(s.c), f = { ...structuredClone(s.c), id: 'c' + Math.random().toString(36).slice(2, 7), in: Math.max(0, src - 0.02), out: src + 0.1, speed: 0.1 / num(o.dur ?? 1, 'dur', 0.2, 10), vol: 0, trans: null }; f.root = f.id; p.main.splice(b ? i + 1 : i, 0, f); }); },
 };
+
+Object.assign(OPS, reelOps({ num, need, file, colour, ops: OPS }));
 
 export async function run(p, ops, say) {
   const log = [];
