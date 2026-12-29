@@ -1,6 +1,6 @@
 // Media files: saved on the device, decoded on demand. Nothing here is ever uploaded.
 import * as MB from '../lib/mediabunny.mjs';
-import { SR, ENV, clamp, envelope, stretch, noiseProfile, wavBlob, findBeats } from './dsp.js';
+import { SR, ENV, clamp, envelope, stretch, noiseProfile, wavBlob, findBeats, MOODS } from './dsp.js';
 
 export const uid = (p = '') => p + Math.random().toString(36).slice(2, 7);
 
@@ -23,7 +23,7 @@ export const store = {
 export const media = new Map();
 const live = new Map(); // id -> decoders and caches, never saved
 
-const SAVED = ['id', 'name', 'kind', 'blob', 'dur', 'w', 'h', 'hasAudio', 'env', 'words', 'look', 'beats', 'bpm', 'made', 'thumbs', 'noise', 'added', 'dots', 'study'];
+const SAVED = ['id', 'name', 'kind', 'blob', 'dur', 'w', 'h', 'hasAudio', 'env', 'words', 'look', 'beats', 'bpm', 'made', 'thumbs', 'noise', 'added', 'dots', 'study', 'exact'];
 export async function saveMedia(m) {
   const o = {}; for (const k of SAVED) if (m[k] !== undefined) o[k] = m[k];
   try { await store.put('media', o); m.unsaved = false; } catch { m.unsaved = true; }
@@ -207,6 +207,8 @@ export async function noiseOf(m) {
   const [a] = await pcm(m, 0, Math.min(m.dur, 40)); m.noise = noiseProfile(a); saveMedia(m); return m.noise;
 }
 export async function beatsOf(m) {
+  // Music made by the app has a known tempo. Projects saved before that was kept get it back from the mood.
+  if (m.made === 'music' && !m.exact) { const bpm = MOODS[m.name.split(' ')[0].toLowerCase()]?.bpm; if (bpm) { m.bpm = bpm; m.beats = Array.from({ length: Math.floor(m.dur * bpm / 60) }, (_, i) => i * 60 / bpm); m.exact = true; saveMedia(m); } }
   if (m.beats) return m.beats;
   const [a, b] = await pcm(m, 0, Math.min(m.dur, 240)), r = findBeats(a.map((v, i) => (v + b[i]) / 2)); m.beats = r.beats; m.bpm = r.bpm; saveMedia(m); return m.beats;
 }

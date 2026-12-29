@@ -1,6 +1,6 @@
 // Every edit the app can make, by name. The buttons and Claude both go through here.
 import { clamp, silences, makeMusic, makeSound, MOODS, SOUNDS } from './dsp.js';
-import { media, addSamples, beatsOf } from './media.js';
+import { media, addSamples, beatsOf, saveMedia } from './media.js';
 import { transcribe, FILLERS } from './speech.js';
 import { ASPECTS, CLIP, LAYER, layout, duration, find, ripple, makeClip, makeLayer, splitAt, cutRange, cutSource, clipAt } from './model.js';
 import { LOOKS, ADJ, EFFECTS, MOVES, TRANSITIONS, CAPTIONS, FONTS, CUTS, BOXES } from './render.js';
@@ -60,7 +60,7 @@ export const OPS = {
     const mood = pick(o.mood || 'upbeat', MOODS, 'mood'), start = num(o.start ?? 0, 'start', 0), dur = num(o.dur ?? Math.max(4, duration(p) - start), 'dur', 2, 600), len = Math.min(dur, 90);
     say?.('Making music'); await new Promise((r) => setTimeout(r, 30));
     const m = await addSamples(makeMusic({ mood, seconds: len, bpm: o.bpm && num(o.bpm, 'bpm'), seed: Math.round(num(o.seed ?? Math.random() * 1e6, 'seed')) }), `${mood[0].toUpperCase() + mood.slice(1)} music`, { made: 'music' });
-    { const bpm = clamp(o.bpm || MOODS[mood].bpm, 60, 180); m.bpm = bpm; m.beats = Array.from({ length: Math.floor(len * bpm / 60) }, (_, i) => i * 60 / bpm); }
+    { const bpm = clamp(o.bpm || MOODS[mood].bpm, 60, 180); m.bpm = bpm; m.beats = Array.from({ length: Math.floor(len * bpm / 60) }, (_, i) => i * 60 / bpm); m.exact = true; await saveMedia(m); }
     if (o.replace !== false) p.layers = p.layers.filter((l) => !(l.type === 'audio' && l.role === 'music'));
     const l = makeLayer('audio', { media: m.id, start, dur, loop: dur > len, vol: num(o.vol ?? 0.55, 'vol', 0, 3), fadeOut: 1.5 }); p.layers.push(l); return `${l.id} (file ${m.id}, ${o.bpm || MOODS[mood].bpm} bpm)`;
   },

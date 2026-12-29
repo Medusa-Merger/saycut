@@ -169,7 +169,7 @@ export const reelOps = ({ num, need, file, ops, colour }) => ({
   },
   async set_beat(p, o) {
     const l = o.id ? need(p, o.id).it : musicOf(p), m = l && media.get(l.media); if (!m) throw new Error('Add music first'); const b = await beatsOf(m); if (b.length < 4) throw new Error('No clear beat in that sound');
-    const g = (b[b.length - 1] - b[0]) / (b.length - 1) / num(o.times ?? 1, 'times', 0.25, 4), first = (((b[0] + num(o.shift ?? 0, 'shift', -1, 1) * g) % g) + g) % g; m.beats = Array.from({ length: Math.floor((m.dur - first) / g) + 1 }, (_, i) => first + i * g); m.bpm = Math.round(60 / g); saveMedia(m); return `The beat is now ${m.bpm} bpm`;
+    const g = (b[b.length - 1] - b[0]) / (b.length - 1) / num(o.times ?? 1, 'times', 0.25, 4), first = (((b[0] + num(o.shift ?? 0, 'shift', -1, 1) * g) % g) + g) % g; m.beats = Array.from({ length: Math.floor((m.dur - first) / g) + 1 }, (_, i) => first + i * g); m.bpm = Math.round(60 / g); m.exact = true; saveMedia(m); return `The beat is now ${m.bpm} bpm`;
   },
   async ramp(p, o) {
     const c = need(p, o.id).it, s = layout(p).find((x) => x.c === c), m = media.get(c.media); if (!s || m.kind !== 'video') throw new Error('Pick a video clip on the main track'); const slow = num(o.slow ?? 0.45, 'slow', 0.1, 0.9), fast = num(o.fast ?? 1.8, 'fast', 1.1, 6), beats = await grid(p); let T = o.dur ? num(o.dur, 'dur', 0.5, 8) : beats.length > 3 ? gapOf(beats) * (gapOf(beats) < 0.45 ? 4 : 2) : 1.3;
